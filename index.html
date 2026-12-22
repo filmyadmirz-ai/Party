@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Party Tab</title>
+<meta name="claude:search" content="A shared party expense tracker. Add members, log daily spending on EtOH, cigarettes, fuel, E-transfer and other, browse a calendar dashboard and view graphs of who spent what.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f2fa;--card:#fff;--ink:#1d1840;--mut:#6b668c;--line:#dddaf0;--acc:#5b3df5;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14102b;--card:#1f1a3d;--ink:#f1efff;--mut:#a7a1cc;--line:#373060;--acc:#a996ff;--on:#14102b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14102b;--card:#1f1a3d;--ink:#f1efff;--mut:#a7a1cc;--line:#373060;--acc:#a996ff;--on:#14102b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:14px}
+h1{font-size:30px;margin:4px 0}h2{font-size:17px;margin:0 0 10px}
+section{background:var(--card);border-radius:14px;padding:14px;margin-top:12px}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px;min-width:0}
+button{cursor:pointer}button.go,[aria-pressed="true"]{background:var(--acc);color:var(--on);border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>.g{flex:1 1 110px}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.cal button{padding:4px 1px;height:54px;font-size:13px;display:flex;flex-direction:column;justify-content:space-between;background:transparent}
+.cal button[aria-pressed="true"]{background:var(--acc)}
+.cal small{font-size:10px;overflow:hidden}
+.strip{display:flex;height:5px;width:100%}
+.item{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:7px 0}.item span{flex:1;overflow-wrap:anywhere}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.bar{display:flex;height:16px;background:var(--line);border-radius:4px;overflow:hidden;margin:3px 0 10px}
+.mut{color:var(--mut);font-size:13px}.big{font-size:34px;font-weight:700}
+svg{width:100%;height:auto;fill:var(--acc)}svg text{fill:var(--mut);font-size:10px}
+</style>
+</head>
+<body>
+<main>
+<div class="row"><h1 class="g">Party Tab</h1><select id="cur" aria-label="Currency"><option>$</option><option>₹</option><option>€</option><option>£</option></select></div>
+<div class="mut" id="status">Loading…</div>
+<nav id="nav"></nav>
+<div id="dash">
+<section>
+<div class="row"><button id="prev" aria-label="Previous month">‹</button><h2 class="g" id="month" style="text-align:center;margin:0"></h2><button id="next" aria-label="Next month">›</button></div>
+<p class="row"><span class="big" id="mtotal"></span><span class="mut">this month</span></p>
+<div class="cal" id="cal"></div>
+</section>
+<section id="spend">
+<h2 id="dayh"></h2>
+<form id="add" class="row">
+<select id="who" class="g" aria-label="Member" required></select>
+<select id="cat" class="g" aria-label="Category"></select>
+<input id="amt" class="g" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Amount" aria-label="Amount" required>
+<input id="note" class="g" placeholder="Note (optional)" aria-label="Note" maxlength="80">
+<input id="date" class="g" type="date" aria-label="Date" required>
+<button class="go g">Add expense</button>
+</form>
+<div id="list"></div>
+</section>
+<div id="usebox" hidden>
+<section>
+<h2 id="useh"></h2>
+<form id="addu" class="row">
+<select id="uwho" class="g" aria-label="Member" required></select>
+<select id="ucat" class="g" aria-label="Product"><option>EtOH</option><option>Cig</option><option>Fuel</option><option>Other</option></select>
+<input id="qty" class="g" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Quantity" aria-label="Quantity" required>
+<select id="unit" class="g" aria-label="Unit"></select>
+<input id="item" class="g" placeholder="Brand or item (optional)" aria-label="Brand or item" maxlength="50">
+<button class="go g">Add consumption</button>
+</form>
+<div id="ulist"></div>
+</section>
+<section><h2>Month totals by member</h2><div id="utotals"></div></section>
+</div>
+</div>
+<div id="insights" hidden></div>
+<div id="backup" hidden>
+<section><h2>Save a backup</h2>
+<p>Do this after each party, or at least once a week.</p>
+<button class="go" id="save">Download backup file</button></section>
+<section><h2>Restore lost data</h2>
+<ol>
+<li>Open this app on the same or a new phone.</li>
+<li>Tap the file button below.</li>
+<li>Pick your latest <b>party-tab-backup</b> file, usually in Downloads.</li>
+<li>Wait for the “Restored” message.</li>
+</ol>
+<input type="file" id="load" accept=".json,application/json" aria-label="Choose backup file" style="width:100%">
+<p class="mut">Restoring keeps newer entries. Entries with the same ID are replaced by the backup copy, and anything deleted since the backup comes back.</p></section>
+<p id="bmsg" role="status"></p>
+</div>
+<div id="members" hidden>
+<section><h2>Party members</h2>
+<form id="addm" class="row"><input id="name" class="g" placeholder="Name" aria-label="Name" maxlength="30" required><button class="go">Add member</button></form>
+<div id="mlist"></div></section>
+</div>
+</main>
+<script>
+const CATS=[['EtOH','#e8547a'],['Cig','#8d8aa8'],['Fuel','#f0a11e'],['E-transfer','#1fae9a'],['Other','#4f8cf0']];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const UNITS={EtOH:['pegs','ml','bottles','cans'],Cig:['sticks','packs'],Fuel:['litres'],Other:['items']};
+let data={members:{},expenses:{},uses:{}},db=null,day=iso(new Date()),view=new Date(),tab='dash',cur='$',armed='';
+try{cur=localStorage.getItem('cur')||'$'}catch(e){}
+const money=n=>cur+(Math.round(n*100)/100).toLocaleString();
+const sum=a=>a.reduce((t,e)=>t+(+e.amt||0),0);
+const exps=()=>Object.entries(data.expenses).map(([id,e])=>({id,...e}));
+const nm=id=>data.members[id]?.name||'Removed member';
+const color=c=>(CATS.find(x=>x[0]===c)||CATS[4])[1];
+const strip=(list,total)=>CATS.map(([c,col])=>`<i style="width:${sum(list.filter(e=>e.cat===c))/total*100}%;background:${col}"></i>`).join('');
+
+async function write(col,id,val){
+  const old=data[col][id];
+  if(val)data[col][id]=val;else delete data[col][id];
+  render();
+  try{
+    if(db){const ref=db.doc(col+'/'+id);await(val?ref.set(val):ref.delete())}
+    else localStorage.setItem('tab',JSON.stringify(data));
+  }catch(e){
+    if(old)data[col][id]=old;else delete data[col][id];
+    render();$('status').textContent='Could not save. You may not have permission to edit.';
+  }
+}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const del=(col,id)=>`<button data-del="${col}/${esc(id)}">${armed===col+'/'+id?'Confirm':'Delete'}</button>`;
+
+function render(){
+  $('nav').innerHTML=[['dash','Calendar'],['use','Consumed'],['insights','Insights'],['members','Members'],['backup','Backup']].map(([k,l])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${l}</button>`).join('');
+  const isUse=tab==='use';
+  $('dash').hidden=tab!=='dash'&&!isUse;$('spend').hidden=isUse;$('usebox').hidden=!isUse;
+  $('mtotal').parentNode.hidden=isUse;
+  for(const k of ['insights','members','backup'])$(k).hidden=tab!==k;
+  const all=exps(),mk=iso(view).slice(0,7),month=all.filter(e=>e.date.startsWith(mk));
+  const title=view.toLocaleString(undefined,{month:'long',year:'numeric'});
+  $('month').textContent=title;$('mtotal').textContent=money(sum(month));
+  const y=view.getFullYear(),m=view.getMonth(),len=new Date(y,m+1,0).getDate();
+  let h=['S','M','T','W','T','F','S'].map(d=>`<span class="mut">${d}</span>`).join('')+'<span></span>'.repeat(new Date(y,m,1).getDay());
+  const daily=[];
+  for(let d=1;d<=len;d++){
+    const k=mk+'-'+String(d).padStart(2,'0'),l=month.filter(e=>e.date===k),t=sum(l);daily.push(t);
+    h+=`<button data-day="${k}" aria-pressed="${k===day}">${d}<small>${t?money(Math.round(t)):''}</small><span class="strip">${t?strip(l,t):''}</span></button>`;
+  }
+  $('cal').innerHTML=h;
+  const uses=Object.entries(data.uses).map(([id,u])=>({id,...u})),um=uses.filter(u=>u.date.startsWith(mk));
+  if(isUse)for(const b of $('cal').querySelectorAll('button')){
+    const l=um.filter(u=>u.date===b.dataset.day);
+    b.querySelector('small').textContent=l.length?l.length+'×':'';
+    b.querySelector('.strip').innerHTML=l.map(u=>`<i style="flex:1;background:${color(u.cat)}"></i>`).join('');
+  }
+  $('useh').textContent=new Date(day+'T00:00').toDateString();
+  $('ulist').innerHTML=uses.filter(u=>u.date===day).map(u=>`<div class="item"><i class="dot" style="background:${color(u.cat)}"></i><span>${esc(nm(u.member))}, ${esc(u.cat)}${u.item?`<br><small class="mut">${esc(u.item)}</small>`:''}</span><b>${+u.qty} ${esc(u.unit)}</b>${del('uses',u.id)}</div>`).join('')||'<p class="mut">Nothing recorded on this day yet.</p>';
+  $('utotals').innerHTML=Object.entries(UNITS).flatMap(([c,units])=>units.map(unit=>{
+    const l=um.filter(u=>u.cat===c&&u.unit===unit);if(!l.length)return '';
+    const rows=[...new Set(l.map(u=>u.member))].map(i=>[nm(i),l.filter(u=>u.member===i).reduce((t,u)=>t+(+u.qty||0),0)]).sort((a,b)=>b[1]-a[1]);
+    return `<h2>${c} (${unit})</h2>`+rows.map(([n,q])=>`<div class="row"><span class="g">${esc(n)}</span><b>${Math.round(q*100)/100}</b></div><div class="bar"><i style="width:${q/rows[0][1]*100}%;background:${color(c)}"></i></div>`).join('');
+  })).join('')||'<p class="mut">No consumption recorded this month.</p>';
+  const today=all.filter(e=>e.date===day);
+  $('dayh').textContent=new Date(day+'T00:00').toDateString()+' · '+money(sum(today));
+  $('list').innerHTML=today.map(e=>`<div class="item"><i class="dot" style="background:${color(e.cat)}"></i><span>${esc(nm(e.member))}, ${esc(e.cat)}${e.note?`<br><small class="mut">${esc(e.note)}</small>`:''}</span><b>${money(+e.amt)}</b>${del('expenses',e.id)}</div>`).join('')||'<p class="mut">No expenses on this day yet.</p>';
+  const ids=Object.keys(data.members),sel=$('who').value;
+  $('who').innerHTML=ids.map(i=>`<option value="${esc(i)}">${esc(nm(i))}</option>`).join('')||'<option value="">Add a member first</option>';
+  if(data.members[sel])$('who').value=sel;
+  const usel=$('uwho').value;$('uwho').innerHTML=$('who').innerHTML;
+  if(data.members[usel])$('uwho').value=usel;
+  $('mlist').innerHTML=ids.map(i=>`<div class="item"><span>${esc(nm(i))}</span><b>${money(sum(all.filter(e=>e.member===i)))}</b>${del('members',i)}</div>`).join('')||'<p class="mut">No members yet. Add the first one above.</p>';
+  const bars=rows=>{const max=Math.max(...rows.map(r=>sum(r[1])),1);return rows.map(([l,list])=>{const t=sum(list);return `<div class="row"><span class="g">${esc(l)}</span><b>${money(t)}</b></div><div class="bar"><div style="display:flex;width:${t/max*100}%">${t?strip(list,t):''}</div></div>`}).join('')};
+  const legend=CATS.map(([c,col])=>`<span class="row" style="gap:4px"><i class="dot" style="background:${col}"></i>${c}</span>`).join('');
+  const peak=Math.max(...daily,1),members=[...new Set([...ids,...month.map(e=>e.member)])];
+  $('insights').innerHTML=month.length?`<section><h2>By category, ${title}</h2>${bars(CATS.map(([c])=>[c,month.filter(e=>e.cat===c)]))}</section>
+<section><h2>By member</h2><div class="row mut" style="margin-bottom:10px">${legend}</div>${bars(members.map(i=>[nm(i),month.filter(e=>e.member===i)]).sort((a,b)=>sum(b[1])-sum(a[1])))}</section>
+<section><h2>Daily spending</h2><div class="mut">Highest day ${money(peak)}</div><svg viewBox="0 0 310 112" role="img" aria-label="Daily spending bar chart">${daily.map((t,i)=>`<rect x="${i*10+1}" y="${96-t/peak*90}" width="8" height="${t/peak*90}" rx="2"><title>Day ${i+1}: ${money(t)}</title></rect>${i%5?'':`<text x="${i*10+1}" y="109">${i+1}</text>`}`).join('')}</svg></section>`:'<section><p>No expenses this month. Add some on the Calendar tab to see graphs. Use the arrows there to change month.</p></section>';
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const {tab:t,day:d,del:x}=b.dataset;
+  if(t)tab=t;else if(d){day=d;$('date').value=d}
+  else if(b.id==='prev'||b.id==='next')view=new Date(view.getFullYear(),view.getMonth()+(b.id==='next'?1:-1),1);
+  else if(x){if(armed===x){armed='';write(...x.split('/'));return}armed=x}
+  else return;
+  render();
+});
+$('add').onsubmit=e=>{
+  e.preventDefault();
+  const member=$('who').value,amt=+$('amt').value;
+  if(!member){tab='members';render();return}
+  day=$('date').value;view=new Date(day+'T00:00');
+  write('expenses',newId(),{member,amt,cat:$('cat').value,date:day,note:$('note').value.trim()});
+  $('amt').value=$('note').value='';
+};
+const setUnits=()=>$('unit').innerHTML=UNITS[$('ucat').value].map(u=>`<option>${u}</option>`).join('');
+$('ucat').onchange=setUnits;setUnits();
+$('addu').onsubmit=e=>{
+  e.preventDefault();
+  const member=$('uwho').value;
+  if(!member){tab='members';render();return}
+  write('uses',newId(),{member,date:day,cat:$('ucat').value,qty:+$('qty').value,unit:$('unit').value,item:$('item').value.trim()});
+  $('qty').value=$('item').value='';
+};
+$('addm').onsubmit=e=>{e.preventDefault();const name=$('name').value.trim();if(name)write('members',newId(),{name});$('name').value=''};
+$('date').onchange=()=>{if($('date').value){day=$('date').value;view=new Date(day+'T00:00');render()}};
+$('cur').value=cur;
+$('cur').onchange=()=>{cur=$('cur').value;try{localStorage.setItem('cur',cur)}catch(e){}render()};
+$('cat').innerHTML=CATS.map(c=>`<option>${c[0]}</option>`).join('');
+$('date').value=day;
+$('save').onclick=async()=>{
+  const filename='party-tab-backup-'+iso(new Date())+'.json',text=JSON.stringify(data);
+  try{
+    if(window.claude){
+      const dl=await window.claude.use('downloads');
+      if(!dl)throw 0;
+      await dl.save({filename,data:text});
+    }else{
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+      a.download=filename;document.body.append(a);a.click();a.remove();
+    }
+    $('bmsg').textContent='Backup created: '+filename;
+  }catch(e){$('bmsg').textContent='The backup was not saved. Try again in a browser.'}
+};
+$('load').onchange=async()=>{
+  const file=$('load').files[0];if(!file)return;
+  try{
+    const src=JSON.parse(await file.text()),rows=[];
+    for(const col of ['members','expenses','uses']){
+      if(!src[col]||typeof src[col]!=='object')throw 0;
+      for(const [id,v] of Object.entries(src[col])){
+        if(!/^[a-z0-9]+$/i.test(id)||!v||(col==='members'?typeof v.name!=='string':typeof v.date!=='string'))throw 0;
+        rows.push([col,id,v]);
+      }
+    }
+    $('bmsg').textContent='Restoring…';
+    for(const [col,id,v] of rows){
+      if(db)await db.doc(col+'/'+id).set(v);
+      data[col][id]=v;
+    }
+    if(!db)localStorage.setItem('tab',JSON.stringify(data));
+    render();$('bmsg').textContent='Restored '+rows.length+' records.';
+  }catch(e){$('bmsg').textContent='Could not restore. Choose a Party Tab backup file and try again.'}
+  $('load').value='';
+};
+const controls=document.querySelectorAll('form button,#save,#load');
+controls.forEach(b=>b.disabled=true);
+render();
+(async()=>{
+  try{db=await window.claude?.use('db')}catch(e){}
+  const ready=()=>controls.forEach(b=>b.disabled=false);
+  if(db){
+    for(const col of ['members','expenses','uses'])db.collection(col).onSnapshot(s=>{
+      data[col]=Object.fromEntries(s.docs.map(d=>[d.id,{...d.data()}]));
+      $('status').textContent='Shared with everyone who has access';ready();render();
+    },()=>$('status').textContent='Could not load the shared data.');
+  }else{
+    try{Object.assign(data,JSON.parse(localStorage.getItem('tab')))}catch(e){}
+    $('status').textContent='Saved on this device only';ready();render();
+  }
+})();
+</script>
+</body>
+</html>
